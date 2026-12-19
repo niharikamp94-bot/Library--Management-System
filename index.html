@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Library Management System</title>
+<meta name="claude:search" content="A working web version of a Java library management system micro project. Add, search, issue and return books with a 14-day due date and Rs. 2 per day late fine, use a Java-style console, and read the project's design, class diagram, OOP concepts and source code. Also known as LMS, library catalogue or book issue register.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+[hidden]{display:none!important}
+/* Layout: sticky slim header, one working area (menu + form | live data), terminal, then the report sections. */
+:root{
+  --bg:#f3f6f6; --surface:#ffffff; --surface2:#e8eeef; --ink:#10222a; --muted:#51656d; --line:#d2dcdf;
+  --accent:#0b6e6e; --accent-ink:#ffffff; --accent-soft:#d6eeec;
+  --good:#17703f; --good-soft:#dcf3e5; --bad:#b3261e; --bad-soft:#fbe4e1; --warn:#8f5400; --warn-soft:#fbeccd;
+  --term-bg:#0d1b21; --term-fg:#cfe8e4; --term-dim:#7ea29d; --term-accent:#6fe0c8; --term-bad:#ff9c92;
+  --f-head:'Space Grotesk',system-ui,sans-serif; --f-body:'Inter',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b1519; --surface:#121f25; --surface2:#19292f; --ink:#e4eef0; --muted:#93a9b0; --line:#263a41;
+  --accent:#4fd1c0; --accent-ink:#06201d; --accent-soft:#123a38;
+  --good:#54d08b; --good-soft:#12301f; --bad:#ff8a80; --bad-soft:#3a1816; --warn:#f0b35a; --warn-soft:#352610;
+  --term-bg:#070f13; --term-fg:#cfe8e4; --term-dim:#6b908b; --term-accent:#6fe0c8; --term-bad:#ff9c92; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1519; --surface:#121f25; --surface2:#19292f; --ink:#e4eef0; --muted:#93a9b0; --line:#263a41;
+  --accent:#4fd1c0; --accent-ink:#06201d; --accent-soft:#123a38;
+  --good:#54d08b; --good-soft:#12301f; --bad:#ff8a80; --bad-soft:#3a1816; --warn:#f0b35a; --warn-soft:#352610;
+  --term-bg:#070f13; --term-fg:#cfe8e4; --term-dim:#6b908b; --term-accent:#6fe0c8; --term-bad:#ff9c92; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.6 var(--f-body);margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:var(--f-head);line-height:1.2;text-wrap:balance;margin:0}
+h2{font-size:1.65rem;font-weight:600;letter-spacing:-.01em}
+h3{font-size:1.05rem;font-weight:600}
+p{margin:0}
+a{color:var(--accent)}
+code,.mono{font-family:var(--f-mono);font-size:.86em}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line);
+  margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top .wrap{display:flex;align-items:center;gap:20px;min-height:52px;flex-wrap:wrap;padding-block:6px}
+.brand{font:700 1rem var(--f-head);display:flex;align-items:center;gap:9px;margin-right:auto;white-space:nowrap}
+.brand i{width:22px;height:22px;border-radius:4px;background:var(--accent);display:grid;place-items:center}
+.brand i::after{content:"";width:10px;height:12px;border:2px solid var(--accent-ink);border-radius:1px 3px 3px 1px;border-left-width:4px}
+.top nav{display:flex;gap:4px;flex-wrap:wrap}
+.top nav a{color:var(--muted);text-decoration:none;font-size:.88rem;font-weight:500;padding:6px 10px;border-radius:6px}
+.top nav a:hover{background:var(--surface2);color:var(--ink)}
+
+/* hero */
+.hero{padding-block:34px 22px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:end}
+.eyebrow{font:500 .75rem var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+.hero h1{font-size:clamp(2rem,4.6vw,3.3rem);font-weight:700;letter-spacing:-.025em}
+.hero p.lead{margin-top:14px;color:var(--muted);max-width:56ch;font-size:1.02rem}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0;padding:0;list-style:none}
+.rules li{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:11px 13px}
+.rules b{display:block;font:600 1.45rem var(--f-head);font-variant-numeric:tabular-nums}
+.rules span{font-size:.78rem;color:var(--muted)}
+
+/* app */
+.app{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;align-items:start;padding-block:6px 10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0}
+.card>header{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.card>header h3{margin-right:auto}
+.tag{font:500 .72rem var(--f-mono);color:var(--muted);background:var(--surface2);padding:3px 8px;border-radius:5px;white-space:nowrap}
+.clock{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--surface2);border-bottom:1px solid var(--line);font-size:.84rem;color:var(--muted)}
+.clock input[type=date]{padding:5px 8px;width:auto}
+.clock label{display:inline;color:var(--ink)}
+
+.ops{display:grid;grid-template-columns:200px minmax(0,1fr)}
+.menu{display:flex;flex-direction:column;border-right:1px solid var(--line);padding:8px}
+.menu button{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:7px;cursor:pointer;font-weight:500;font-size:.93rem;color:var(--muted)}
+.menu button b{font:500 .8rem var(--f-mono);width:20px;height:20px;border-radius:5px;background:var(--surface2);display:grid;place-items:center;color:var(--muted)}
+.menu button:hover{background:var(--surface2);color:var(--ink)}
+.menu button[aria-selected="true"]{background:var(--accent-soft);color:var(--ink)}
+.menu button[aria-selected="true"] b{background:var(--accent);color:var(--accent-ink)}
+.menu button:focus-visible{outline:2px solid var(--accent)}
+.panel{padding:16px 18px 18px;min-width:0}
+.panel h3{margin-bottom:4px}
+.panel .sub{color:var(--muted);font-size:.86rem;margin-bottom:14px}
+.panel .sub code{background:var(--surface2);padding:1px 5px;border-radius:4px}
+form{display:grid;gap:11px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+label{display:grid;gap:4px;font-size:.8rem;font-weight:600;color:var(--muted);min-width:0}
+input[type=text],input[type=date]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px 11px;color:var(--ink);min-width:0}
+input:focus{border-color:var(--accent)}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:7px;padding:10px 16px;font-weight:600;cursor:pointer;justify-self:start}
+.btn:hover{filter:brightness(1.07)}
+.btn.ghost{background:var(--surface2);color:var(--ink)}
+.btn.sm{padding:6px 10px;font-size:.82rem}
+
+.out{margin-top:14px;border-radius:8px;padding:11px 13px;font:400 .86rem/1.6 var(--f-mono);border:1px solid var(--line);background:var(--surface2);white-space:pre-wrap;overflow-wrap:anywhere}
+.out.ok{background:var(--good-soft);border-color:transparent;color:var(--ink)}
+.out.err{background:var(--bad-soft);border-color:transparent;color:var(--ink)}
+.out .k{font:600 .7rem var(--f-mono);letter-spacing:.06em;text-transform:uppercase;display:block;margin-bottom:3px}
+.out.ok .k{color:var(--good)} .out.err .k{color:var(--bad)}
+.out .fine{font-weight:600}
+
+/* tables */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th{font:600 .72rem var(--f-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:9px 14px;white-space:nowrap;border-bottom:1px solid var(--line)}
+td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font:500 .74rem var(--f-mono);padding:2px 8px;border-radius:99px;background:var(--good-soft);color:var(--good)}
+.pill.zero{background:var(--bad-soft);color:var(--bad)}
+.pill.low{background:var(--warn-soft);color:var(--warn)}
+.empty{padding:20px 16px;color:var(--muted);font-size:.88rem}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+.stats div{padding:11px 16px;border-right:1px solid var(--line)}
+.stats div:last-child{border-right:0}
+.stats b{display:block;font:600 1.3rem var(--f-head);font-variant-numeric:tabular-nums}
+.stats span{font-size:.75rem;color:var(--muted)}
+.stack{display:grid;gap:18px}
+hr.sep{border:0;border-top:1px solid var(--line);margin:0}
+
+/* terminal */
+section{padding-block:34px 6px}
+.sec-head{display:grid;gap:6px;margin-bottom:18px;max-width:68ch}
+.sec-head p{color:var(--muted)}
+.term{background:var(--term-bg);color:var(--term-fg);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.term-bar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:rgba(255,255,255,.05);font:500 .76rem var(--f-mono);color:var(--term-dim)}
+.term-bar .btn{margin-left:auto;background:rgba(255,255,255,.1);color:var(--term-fg);padding:4px 10px;font-size:.74rem}
+.term-body{height:340px;overflow:auto;padding:12px 16px;font:400 .86rem/1.55 var(--f-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.term-body .echo{color:var(--term-accent)}
+.term-body .errl{color:var(--term-bad)}
+.term-in{display:flex;gap:0;align-items:center;border-top:1px solid rgba(255,255,255,.08);padding:8px 16px;font:400 .86rem var(--f-mono)}
+.term-in label{display:block;color:var(--term-dim);font:inherit;white-space:pre;flex:none}
+.term-in input{flex:1;min-width:0;background:transparent;border:0;color:var(--term-accent);font:inherit;outline:0;padding:4px 0 4px 4px}
+.term-in input:disabled{opacity:.4}
+
+/* report sections */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.box h3{margin-bottom:8px}
+.box ul{margin:0;padding-left:1.1em;display:grid;gap:5px;color:var(--muted);font-size:.92rem}
+.box ul b{color:var(--ink);font-weight:600}
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;overflow-x:auto;display:flex;justify-content:center}
+.diagram pre{margin:0;background:none;border:0}
+.layers{display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.layers div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;padding:11px 16px;border-bottom:1px solid var(--line);font-size:.9rem}
+.layers div:last-child{border-bottom:0}
+.layers b{font-family:var(--f-head);font-weight:600}
+.layers span{color:var(--muted)}
+.code-wrap{background:var(--term-bg);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.code-wrap pre{margin:0;padding:16px 18px;overflow:auto;max-height:560px;font:400 .8rem/1.6 var(--f-mono);color:var(--term-fg);tab-size:4}
+.code-wrap .term-bar{justify-content:flex-start}
+.cm{color:var(--term-dim)}
+.team{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.team .box{padding:13px 15px}
+.team b{display:block;font-family:var(--f-head)}
+.team span{font:400 .78rem var(--f-mono);color:var(--muted)}
+footer{padding-block:34px 40px;color:var(--muted);font-size:.84rem;display:grid;gap:4px}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:7px;font-size:.84rem;z-index:40}
+
+@media (max-width:900px){
+  .hero,.app,.grid2{grid-template-columns:minmax(0,1fr)}
+  .grid3{grid-template-columns:minmax(0,1fr)}
+  .team{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:620px){
+  .ops{grid-template-columns:minmax(0,1fr)}
+  .menu{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .menu button{white-space:nowrap;flex:none}
+  .row2{grid-template-columns:minmax(0,1fr)}
+  .layers div{grid-template-columns:minmax(0,1fr);gap:2px}
+  .top nav{display:none}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <div class="brand"><i aria-hidden="true"></i>Library Management System</div>
+  <nav aria-label="Sections">
+    <a href="#library">Library</a><a href="#console">Console</a><a href="#about">About</a><a href="#design">Design</a><a href="#oop">OOP</a><a href="#code">Java code</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Library Management System</h1>
+      <p class="lead">Your Java program, running in the browser. Add, search, issue and return books. The classes, messages, due dates and fine rules are the ones from your report.</p>
+    </div>
+    <ul class="rules" aria-label="Rules from the report">
+      <li><b>14 days</b><span>due date from issue</span></li>
+      <li><b>Rs. 2.0</b><span>fine per late day</span></li>
+      <li><b>ArrayList</b><span>stores the books</span></li>
+      <li><b>HashMap</b><span>key: studentID-bookID</span></li>
+    </ul>
+  </div>
+
+  <section id="library" style="padding-top:12px">
+    <div class="app">
+      <div class="card" id="opsCard">
+        <header><h3>Library menu</h3><span class="tag">do-while + switch-case</span></header>
+        <div class="clock">
+          <label for="clock" style="display:inline;font-weight:500">Library date</label>
+          <input type="date" id="clock" aria-label="Library date">
+          <button class="btn ghost sm" id="clockReset" type="button">Today</button>
+          <span>Used as <code>LocalDate.now()</code>. Move it forward to see late fines.</span>
+        </div>
+        <div class="ops">
+          <div class="menu" role="tablist" aria-label="Menu" id="menu"></div>
+          <div class="panel" id="panel" role="tabpanel"></div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <header><h3>Books</h3><span class="tag">ArrayList&lt;Book&gt;</span><button class="btn ghost sm" id="clearAll" type="button">Clear all</button><button class="btn ghost sm" id="loadSample" type="button">Load samples</button></header>
+          <div class="stats" id="stats"></div>
+          <div class="scroll" id="shelf"></div>
+        </div>
+        <div class="card">
+          <header><h3>Issued books</h3><span class="tag">HashMap&lt;String, IssueRecord&gt;</span></header>
+          <div class="scroll" id="issued"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="console">
+    <div class="sec-head">
+      <h2>The console, as you wrote it</h2>
+      <p>The same menu, prompts and messages as <code>Main.java</code>. Type a number and press Enter. It uses the same library as the forms above, so a book added here appears there.</p>
+    </div>
+    <div class="term">
+      <div class="term-bar"><span>java Main</span><button class="btn" id="termRestart" type="button">Run again</button></div>
+      <div class="term-body" id="termBody" aria-live="polite"></div>
+      <form class="term-in" id="termForm" autocomplete="off"><label id="termPrompt" for="termInput">Enter choice: </label><input id="termInput" type="text" spellcheck="false" aria-label="Console input"></form>
+    </div>
+  </section>
+
+  <section id="about">
+    <div class="sec-head">
+      <h2>About the project</h2>
+      <p>A menu-driven Java application that replaces handwritten library registers with a fixed record format, quick search and automatic fine calculation.</p>
+    </div>
+    <div class="grid2">
+      <div class="box"><h3>Problem</h3><ul>
+        <li>Books recorded in handwritten registers are slow to search.</li>
+        <li>No quick way to see copies available or who holds a book.</li>
+        <li>Late fines counted by hand lead to mistakes and disputes.</li></ul></div>
+      <div class="box"><h3>What the system does</h3><ul>
+        <li><b>Add Book:</b> ID, title, author, quantity. Duplicate IDs are rejected.</li>
+        <li><b>Search Book:</b> by ID or part of the title, ignoring case.</li>
+        <li><b>Issue / Return:</b> quantity updates, 14-day due date, Rs. 2 per day fine.</li>
+        <li><b>Display Books:</b> ID, title, author and available quantity.</li></ul></div>
+      <div class="box"><h3>Objectives</h3><ul>
+        <li>Model a library with LibraryItem, Book, IssueRecord and Library.</li>
+        <li>Provide a simple menu-driven interface.</li>
+        <li>Handle duplicate ID, book not found, unavailable book and wrong input.</li>
+        <li>Apply abstraction, inheritance, interface and polymorphism.</li></ul></div>
+      <div class="box"><h3>Future scope</h3><ul>
+        <li>File or database storage, since data is kept in memory only.</li>
+        <li>Edit and delete books.</li>
+        <li>Student registration and login.</li>
+        <li>A graphical user interface.</li></ul></div>
+    </div>
+  </section>
+
+  <section id="design">
+    <div class="sec-head"><h2>Design</h2><p>Flow chart, class diagram and architecture from the report.</p></div>
+    <div class="grid2">
+      <div>
+        <h3 style="margin-bottom:10px">Flow chart</h3>
+        <div class="diagram"><pre class="mermaid">
+flowchart TD
+  S(["Start"]) --> M["Display menu"]
+  M --> C["Enter choice 1 to 6"]
+  C --> D{"switch choice"}
+  D -->|1| A1["Add Book: validate, no duplicate ID"]
+  D -->|2| A2["Search Book: ID or title, ignore case"]
+  D -->|3| A3["Issue Book: in stock, due date +14 d"]
+  D -->|4| A4["Return Book: fine, stock +1"]
+  D -->|5| A5["Display Books"]
+  D -->|other| A6["Invalid choice!"]
+  A1 --> R["Display result or error"]
+  A2 --> R
+  A3 --> R
+  A4 --> R
+  A5 --> R
+  A6 --> R
+  R --> W{"choice != 6 ?"}
+  W -->|yes| M
+  D -->|6| X(["Thank you for using LMS!"])
+  W -->|no| X
+        </pre></div>
+      </div>
+      <div>
+        <h3 style="margin-bottom:10px">Class diagram</h3>
+        <div class="diagram"><pre class="mermaid">
+classDiagram
+  class FineCalculator {
+    <<interface>>
+    +calculateFine(dueDate, returnDate) double
+  }
+  class LibraryItem {
+    <<abstract>>
+    ~int id
+    ~String title
+    +display() void
+  }
+  class Book {
+    ~String author
+    ~int quantity
+    +display() void
+  }
+  class IssueRecord {
+    ~int bookId
+    ~String studentId
+    ~LocalDate issueDate
+    ~LocalDate dueDate
+  }
+  class Library {
+    ~ArrayList~Book~ books
+    ~HashMap~String, IssueRecord~ issued
+    +addBook(book) void
+    +findBook(id) Book
+    +searchBook(keyword) void
+    +issueBook(id, student) void
+    +returnBook(id, student) void
+    +displayBooks() void
+  }
+  class LibraryException
+  class Main {
+    +main(args) void
+  }
+  LibraryItem <|-- Book
+  FineCalculator <|.. Library
+  Exception <|-- LibraryException
+  Library "1" --> "0..*" Book : stores
+  Library "1" --> "0..*" IssueRecord : keeps
+  Main ..> Library : uses
+        </pre></div>
+      </div>
+    </div>
+    <h3 style="margin:22px 0 10px">Architecture layers</h3>
+    <div class="layers">
+      <div><b>User input</b><span>Menu choice, book details and student ID read with the Scanner class.</span></div>
+      <div><b>Presentation</b><span>Menu, prompts and messages shown with System.out.</span></div>
+      <div><b>Application</b><span>Main class: do-while loop, switch-case and try-catch.</span></div>
+      <div><b>Business</b><span>Library class: addBook(), findBook(), searchBook(), issueBook(), returnBook(), calculateFine(), displayBooks().</span></div>
+      <div><b>Data</b><span>ArrayList of Book objects and a HashMap of IssueRecord objects.</span></div>
+      <div><b>Output</b><span>Results, due dates, fines and error messages.</span></div>
+    </div>
+  </section>
+
+  <section id="oop">
+    <div class="sec-head"><h2>OOP concepts used</h2><p>Where each concept appears in the program.</p></div>
+    <div class="card scroll"><table>
+      <thead><tr><th>Concept</th><th>Where it is used</th></tr></thead>
+      <tbody>
+        <tr><td><b>Class and object</b></td><td>Book, IssueRecord, Library and Main are classes. Each book and each issue is an object.</td></tr>
+        <tr><td><b>Abstraction</b></td><td>Abstract class LibraryItem with abstract method display(), and the interface FineCalculator.</td></tr>
+        <tr><td><b>Inheritance</b></td><td>Book extends LibraryItem and calls super(id, title).</td></tr>
+        <tr><td><b>Polymorphism</b></td><td>display() is declared in LibraryItem and overridden in Book.</td></tr>
+        <tr><td><b>Interface</b></td><td>Library implements FineCalculator and defines calculateFine().</td></tr>
+        <tr><td><b>Encapsulation</b></td><td>Data and the methods that work on it are kept together in separate classes.</td></tr>
+        <tr><td><b>Constructors</b></td><td>Book, LibraryItem, IssueRecord and LibraryException set their values in constructors.</td></tr>
+        <tr><td><b>Exception handling</b></td><td>Custom LibraryException, try-catch in main(), InputMismatchException and IllegalArgumentException.</td></tr>
+        <tr><td><b>Collections</b></td><td>ArrayList stores books. HashMap stores issue records under studentID-bookID.</td></tr>
+        <tr><td><b>Date and time API</b></td><td>LocalDate and ChronoUnit.DAYS give the due date and the number of late days.</td></tr>
+      </tbody></table></div>
+  </section>
+
+  <section id="code">
+    <div class="sec-head"><h2>Java source code</h2><p>The program this site is built from, as written in section 7.7 of the report.</p></div>
+    <div class="code-wrap">
+      <div class="term-bar"><span>Main.java</span><button class="btn" id="copyCode" type="button">Copy code</button></div>
+<pre id="javaSrc"><span class="cm">import java.util.*;
+import java.time.*;
+import java.time.temporal.ChronoUnit;</span>
+
+<span class="cm">// Interface</span>
+interface FineCalculator {
+    double calculateFine(LocalDate dueDate, LocalDate returnDate);
+}
+
+<span class="cm">// Parent class - Inheritance</span>
+abstract class LibraryItem {
+    int id;
+    String title;
+
+    LibraryItem(int id, String title) {
+        this.id = id;
+        this.title = title;
+    }
+
+    abstract void display();
+}
+
+<span class="cm">// Child class</span>
+class Book extends LibraryItem {
+    String author;
+    int quantity;
+
+    Book(int id, String title, String author, int quantity) {
+        super(id, title);
+        this.author = author;
+        this.quantity = quantity;
+    }
+
+    void display() {
+        System.out.println(
+            id + " | " + title + " | " +
+            author + " | Available: " + quantity
+        );
+    }
+}
+
+<span class="cm">// Custom exception</span>
+class LibraryException extends Exception {
+    LibraryException(String message) {
+        super(message);
+    }
+}
+
+<span class="cm">// Issue record</span>
+class IssueRecord {
+    int bookId;
+    String studentId;
+    LocalDate issueDate;
+    LocalDate dueDate;
+
+    IssueRecord(int bookId, String studentId) {
+        this.bookId = bookId;
+        this.studentId = studentId;
+        this.issueDate = LocalDate.now();
+        this.dueDate = issueDate.plusDays(14);
+    }
+}
+
+<span class="cm">// Library class</span>
+class Library implements FineCalculator {
+
+    ArrayList&lt;Book&gt; books = new ArrayList&lt;&gt;();
+    HashMap&lt;String, IssueRecord&gt; issued = new HashMap&lt;&gt;();
+
+    void addBook(Book book) throws LibraryException {
+        for (Book b : books) {
+            if (b.id == book.id) {
+                throw new LibraryException("Book ID already exists!");
+            }
+        }
+        books.add(book);
+        System.out.println("Book added successfully.");
+    }
+
+    Book findBook(int id) throws LibraryException {
+        for (Book b : books) {
+            if (b.id == id) {
+                return b;
+            }
+        }
+        throw new LibraryException("Book not found!");
+    }
+
+    void searchBook(String keyword) {
+        boolean found = false;
+
+        for (Book b : books) {
+            if (b.title.toLowerCase().contains(keyword.toLowerCase())
+                    || String.valueOf(b.id).equals(keyword)) {
+                b.display();
+                found = true;
+            }
+        }
+
+        if (!found) {
+            System.out.println("No book found.");
+        }
+    }
+
+    void issueBook(int id, String student) throws LibraryException {
+        Book b = findBook(id);
+        String key = student + "-" + id;
+
+        if (issued.containsKey(key)) {
+            throw new LibraryException(
+                "This student has already issued this book.");
+        }
+
+        if (b.quantity &lt;= 0) {
+            throw new LibraryException("Book is not available!");
+        }
+
+        b.quantity--;
+
+        IssueRecord record = new IssueRecord(id, student);
+        issued.put(key, record);
+
+        System.out.println("Book issued successfully.");
+        System.out.println("Due Date: " + record.dueDate);
+    }
+
+    public double calculateFine(LocalDate dueDate, LocalDate returnDate) {
+        long days = ChronoUnit.DAYS.between(dueDate, returnDate);
+        return Math.max(0, days) * 2.0;
+    }
+
+    void returnBook(int id, String student) throws LibraryException {
+        String key = student + "-" + id;
+        IssueRecord record = issued.get(key);
+
+        if (record == null) {
+            throw new LibraryException("Issue record not found!");
+        }
+
+        LocalDate returnDate = LocalDate.now();
+        double fine = calculateFine(record.dueDate, returnDate);
+
+        Book b = findBook(id);
+        b.quantity++;
+
+        issued.remove(key);
+
+        System.out.println("Book returned successfully.");
+        System.out.println("Late Fine: Rs. " + fine);
+    }
+
+    void displayBooks() {
+        System.out.println("\nID | Title | Author | Available");
+
+        for (Book b : books) {
+            b.display();
+        }
+    }
+}
+
+<span class="cm">// Main class</span>
+public class Main {
+
+    public static void main(String[] args) {
+
+        Scanner sc = new Scanner(System.in);
+        Library library = new Library();
+
+        int choice;
+
+        do {
+            System.out.println("\n--- LIBRARY MANAGEMENT SYSTEM ---");
+            System.out.println("1. Add Book");
+            System.out.println("2. Search Book");
+            System.out.println("3. Issue Book");
+            System.out.println("4. Return Book");
+            System.out.println("5. Display Books");
+            System.out.println("6. Exit");
+
+            System.out.print("Enter choice: ");
+
+            try {
+                choice = sc.nextInt();
+                sc.nextLine();
+
+                switch (choice) {
+
+                    case 1:
+                        System.out.print("Book ID: ");
+                        int id = sc.nextInt();
+                        sc.nextLine();
+
+                        System.out.print("Book Title: ");
+                        String title = sc.nextLine();
+
+                        System.out.print("Author: ");
+                        String author = sc.nextLine();
+
+                        System.out.print("Quantity: ");
+                        int qty = sc.nextInt();
+                        sc.nextLine();
+
+                        if (qty &lt;= 0 || title.isBlank()
+                                || author.isBlank()) {
+                            throw new IllegalArgumentException(
+                                "Enter valid book details.");
+                        }
+
+                        library.addBook(new Book(id, title, author, qty));
+                        break;
+
+                    case 2:
+                        System.out.print("Enter book ID or title: ");
+                        library.searchBook(sc.nextLine());
+                        break;
+
+                    case 3:
+                        System.out.print("Book ID: ");
+                        int issueId = sc.nextInt();
+                        sc.nextLine();
+
+                        System.out.print("Student ID: ");
+                        String student = sc.nextLine();
+
+                        library.issueBook(issueId, student);
+                        break;
+
+                    case 4:
+                        System.out.print("Book ID: ");
+                        int returnId = sc.nextInt();
+                        sc.nextLine();
+
+                        System.out.print("Student ID: ");
+                        String studentId = sc.nextLine();
+
+                        library.returnBook(returnId, studentId);
+                        break;
+
+                    case 5:
+                        library.displayBooks();
+                        break;
+
+                    case 6:
+                        System.out.println("Thank you for using LMS!");
+                        break;
+
+                    default:
+                        System.out.println("Invalid choice!");
+                }
+
+            } catch (InputMismatchException e) {
+                System.out.println("Please enter a valid input.");
+                sc.nextLine();
+                choice = 0;
+
+            } catch (LibraryException | IllegalArgumentException e) {
+                System.out.println("Error: " + e.getMessage());
+                choice = 0;
+            }
+
+        } while (choice != 6);
+
+        sc.close();
+    }
+}</pre>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Project team</h2></div>
+    <div class="team">
+      <div class="box"><b>Manyashree</b><span>4CA25CS072</span></div>
+      <div class="box"><b>Namratha M</b><span>4CA25CS080</span></div>
+      <div class="box"><b>Niharika M P</b><span>4CA25CS084</span></div>
+      <div class="box"><b>Ramya T C</b><span>4CA25CS103</span></div>
+    </div>
+  </section>
+
+  <footer>
+    <div>Guided by Prof. Ankitha C S, Assistant Professor, Department of Computer Science and Engineering.</div>
+    <div>Cauvery Institute of Technology, Mandya · Visvesvaraya Technological University, Belagavi · 2026 – 2027</div>
+  </footer>
+</main>
+
+<script>
+/* ===== Port of the Java classes (same names, same rules, same messages) ===== */
+class LibraryException extends Error { constructor(m){ super(m); this.name='LibraryException'; } }
+class IllegalArgumentError extends Error { constructor(m){ super(m); this.name='IllegalArgumentException'; } }
+
+const DAY = 86400000;
+const isoToUtc = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y, m-1, d); };
+const utcToIso = t => new Date(t).toISOString().slice(0,10);
+const plusDays = (iso, n) => utcToIso(isoToUtc(iso) + n*DAY);
+const realToday = () => { const n = new Date(); return utcToIso(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); };
+
+class FineCalculator { calculateFine(){ throw new Error('abstract'); } }
+
+class LibraryItem {
+  constructor(id, title){
+    if (new.target === LibraryItem) throw new TypeError('LibraryItem is abstract');
+    this.id = id; this.title = title;
+  }
+  display(){ throw new Error('display() is abstract'); }
+}
+class Book extends LibraryItem {
+  constructor(id, title, author, quantity){ super(id, title); this.author = author; this.quantity = quantity; }
+  display(){ return `${this.id} | ${this.title} | ${this.author} | Available: ${this.quantity}`; }
+}
+class IssueRecord {
+  constructor(bookId, studentId, today){
+    this.bookId = bookId; this.studentId = studentId;
+    this.issueDate = today; this.dueDate = plusDays(today, 14);
+  }
+}
+class Library extends FineCalculator {
+  constructor(){ super(); this.books = []; this.issued = new Map(); this.out = () => {}; this.now = realToday; }
+  addBook(book){
+    for (const b of this.books) if (b.id === book.id) throw new LibraryException('Book ID already exists!');
+    this.books.push(book);
+    this.out('Book added successfully.');
+  }
+  findBook(id){
+    for (const b of this.books) if (b.id === id) return b;
+    throw new LibraryException('Book not found!');
+  }
+  searchBook(keyword){
+    let found = false;
+    for (const b of this.books){
+      if (b.title.toLowerCase().includes(keyword.toLowerCase()) || String(b.id) === keyword){
+        this.out(b.display()); found = true;
+      }
+    }
+    if (!found) this.out('No book found.');
+  }
+  issueBook(id, student){
+    const b = this.findBook(id);
+    const key = student + '-' + id;
+    if (this.issued.has(key)) throw new LibraryException('This student has already issued this book.');
+    if (b.quantity <= 0) throw new LibraryException('Book is not available!');
+    b.quantity--;
+    const record = new IssueRecord(id, student, this.now());
+    this.issued.set(key, record);
+    this.out('Book issued successfully.');
+    this.out('Due Date: ' + record.dueDate);
+  }
+  calculateFine(dueDate, returnDate){
+    const days = Math.round((isoToUtc(returnDate) - isoToUtc(dueDate)) / DAY);
+    return Math.max(0, days) * 2.0;
+  }
+  returnBook(id, student){
+    const key = student + '-' + id;
+    const record = this.issued.get(key);
+    if (!record) throw new LibraryException('Issue record not found!');
+    const fine = this.calculateFine(record.dueDate, this.now());
+    const b = this.findBook(id);
+    b.quantity++;
+    this.issued.delete(key);
+    this.out('Book returned successfully.');
+    this.out('Late Fine: Rs. ' + fine.toFixed(1));
+  }
+  displayBooks(){
+    this.out('\nID | Title | Author | Available');
+    for (const b of this.books) this.out(b.display());
+  }
+}
+
+/* ===== Shared state ===== */
+const library = new Library();
+const clockEl = document.getElementById('clock');
+library.now = () => /^\d{4}-\d{2}-\d{2}$/.test(clockEl.value) ? clockEl.value : realToday();
+clockEl.value = realToday();
+
+const INT_RE = /^[+-]?\d+$/;
+const isInt = s => INT_RE.test(s.trim()) && Math.abs(Number(s.trim())) <= 2147483647;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+
+const SAMPLES = [
+  [101,'Java Programming','Herbert Schildt',5],
+  [102,'Data Structures Using C','Reema Thareja',3],
+  [103,'Operating System Concepts','Abraham Silberschatz',1],
+  [104,'Database System Concepts','Abraham Silberschatz',2]
+];
+function loadSamples(){
+  library.out = () => {};
+  for (const s of SAMPLES){ try { library.addBook(new Book(...s)); } catch(e){} }
+}
+loadSamples();
+
+/* Run a Java-style action and capture what it would print. Returns {ok, lines}. */
+function run(fn){
+  const lines = [];
+  library.out = l => lines.push(l);
+  try { fn(); return { ok:true, lines }; }
+  catch(e){
+    if (e instanceof LibraryException || e instanceof IllegalArgumentError) return { ok:false, lines:['Error: ' + e.message] };
+    throw e;
+  } finally { library.out = () => {}; }
+}
+const BAD_INPUT = { ok:false, lines:['Please enter a valid input.'] };
+
+/* ===== Data views ===== */
+function renderData(){
+  const bks = library.books;
+  const copies = bks.reduce((a,b)=>a+b.quantity,0);
+  $('stats').innerHTML =
+    `<div><b>${bks.length}</b><span>titles</span></div><div><b>${copies}</b><span>copies available</span></div><div><b>${library.issued.size}</b><span>issued now</span></div>`;
+  $('shelf').innerHTML = bks.length ? `<table><thead><tr><th class="num">ID</th><th>Title</th><th>Author</th><th class="num">Available</th></tr></thead><tbody>` +
+    bks.map(b => `<tr><td class="num mono">${b.id}</td><td>${esc(b.title)}</td><td>${esc(b.author)}</td><td class="num"><span class="pill ${b.quantity===0?'zero':b.quantity===1?'low':''}">${b.quantity}</span></td></tr>`).join('') + `</tbody></table>`
+    : `<div class="empty">No books yet. Add one from the menu, or load the sample books.</div>`;
+  const recs = [...library.issued.entries()];
+  $('issued').innerHTML = recs.length ? `<table><thead><tr><th>Key</th><th>Issued</th><th>Due</th></tr></thead><tbody>` +
+    recs.map(([k,r]) => `<tr><td class="mono">${esc(k)}</td><td class="mono">${r.issueDate}</td><td class="mono">${r.dueDate}</td></tr>`).join('') + `</tbody></table>`
+    : `<div class="empty">Nothing issued. Use Issue Book to create a record with a 14-day due date.</div>`;
+}
+
+/* ===== Menu + panels ===== */
+const MENU = [
+  { n:1, name:'Add Book',      sub:'addBook(new Book(id, title, author, qty))', fields:[['Book ID','id','e.g. 105'],['Book Title','title','e.g. Computer Networks'],['Author','author','e.g. Andrew Tanenbaum'],['Quantity','qty','e.g. 4']] },
+  { n:2, name:'Search Book',   sub:'searchBook(keyword)', fields:[['Enter book ID or title','kw','e.g. java or 101']] },
+  { n:3, name:'Issue Book',    sub:'issueBook(id, student)', fields:[['Book ID','id','e.g. 101'],['Student ID','st','e.g. S001']] },
+  { n:4, name:'Return Book',   sub:'returnBook(id, student)', fields:[['Book ID','id','e.g. 101'],['Student ID','st','e.g. S001']] },
+  { n:5, name:'Display Books', sub:'displayBooks()', fields:[] },
+  { n:6, name:'Exit',          sub:'Ends the do-while loop', fields:[] }
+];
+let current = 1, lastOut = null, exited = false;
+
+function renderMenu(){
+  $('menu').innerHTML = MENU.map(m => `<button type="button" role="tab" id="tab${m.n}" aria-selected="${m.n===current}" data-n="${m.n}"><b>${m.n}</b>${m.name}</button>`).join('');
+  $('menu').querySelectorAll('button').forEach(b => b.onclick = () => { current = +b.dataset.n; lastOut = null; if (current===6) exited = false; renderMenu(); renderPanel(); });
+}
+function outHtml(o){
+  if (!o) return '';
+  const lines = o.lines.map(l => esc(l).replace(/^(Late Fine: Rs\. .*)$/, '<span class="fine">$1</span>')).join('\n');
+  return `<div class="out ${o.ok?'ok':'err'}" role="status"><span class="k">${o.ok?'Output':'Error'}</span>${lines.trim()===''?'':lines.replace(/^\n/,'')}</div>`;
+}
+function renderPanel(){
+  const m = MENU[current-1];
+  let html = `<h3>${m.n}. ${m.name}</h3><div class="sub"><code>${esc(m.sub)}</code></div>`;
+  if (m.n === 6){
+    html += exited
+      ? `<div class="out ok"><span class="k">Output</span>Thank you for using LMS!</div><p style="margin-top:12px"><button class="btn" id="again" type="button">Start again</button></p>`
+      : `<p class="sub" style="margin-bottom:12px">Choosing Exit prints the thank-you message and ends the program loop. Your books stay in memory while this page is open.</p><button class="btn" id="exitBtn" type="button">Exit</button>`;
+  } else if (m.n === 5){
+    html += `<button class="btn" id="dispBtn" type="button">Display Books</button>`;
+  } else {
+    const f = m.fields;
+    const rows = f.length === 4 ? `<div class="row2">${fld(f[0])}${fld(f[3])}</div>${fld(f[1])}${fld(f[2])}` : f.map(fld).join('');
+    html += `<form id="opForm" autocomplete="off">${rows}<button class="btn" type="submit">${m.name}</button></form>`;
+  }
+  html += outHtml(lastOut);
+  $('panel').innerHTML = html;
+  $('panel').setAttribute('aria-labelledby','tab'+current);
+  const form = $('opForm');
+  if (form){ form.onsubmit = e => { e.preventDefault(); submitOp(); }; const first = form.querySelector('input'); if (first && !lastOut) first.focus({preventScroll:true}); }
+  if ($('dispBtn')) $('dispBtn').onclick = () => finish(run(() => library.displayBooks()));
+  if ($('exitBtn')) $('exitBtn').onclick = () => { exited = true; renderPanel(); toast('Thank you for using LMS!'); };
+  if ($('again')) $('again').onclick = () => { exited = false; current = 1; lastOut = null; renderMenu(); renderPanel(); };
+}
+const fld = ([label,id,ph]) => `<label for="f_${id}">${label}<input type="text" id="f_${id}" placeholder="${ph}"></label>`;
+const val = id => $('f_'+id).value;
+
+function finish(o, keepForm){ lastOut = o; renderData(); renderPanel(); if (o.ok && !keepForm) {} }
+
+function submitOp(){
+  let o;
+  if (current === 1){
+    const idS = val('id'), qtyS = val('qty'), title = val('title'), author = val('author');
+    if (!isInt(idS) || !isInt(qtyS)) o = BAD_INPUT;
+    else o = run(() => {
+      const id = parseInt(idS,10), qty = parseInt(qtyS,10);
+      if (qty <= 0 || title.trim()==='' || author.trim()==='') throw new IllegalArgumentError('Enter valid book details.');
+      library.addBook(new Book(id, title, author, qty));
+    });
+  } else if (current === 2){
+    o = run(() => library.searchBook(val('kw')));
+  } else if (current === 3 || current === 4){
+    const idS = val('id'), st = val('st');
+    if (!isInt(idS)) o = BAD_INPUT;
+    else o = run(() => current === 3 ? library.issueBook(parseInt(idS,10), st) : library.returnBook(parseInt(idS,10), st));
+  }
+  finish(o);
+}
+
+/* ===== Console (Main.java behaviour) ===== */
+const term = { lines:[], flow:null, ended:false };
+const MENU_TEXT = ['', '--- LIBRARY MANAGEMENT SYSTEM ---','1. Add Book','2. Search Book','3. Issue Book','4. Return Book','5. Display Books','6. Exit'];
+const FLOWS = {
+  1:[['Book ID: ','int'],['Book Title: ','str'],['Author: ','str'],['Quantity: ','int']],
+  2:[['Enter book ID or title: ','str']],
+  3:[['Book ID: ','int'],['Student ID: ','str']],
+  4:[['Book ID: ','int'],['Student ID: ','str']]
+};
+function tprint(text, cls){ term.lines.push({text, cls}); }
+function tMenu(){ MENU_TEXT.forEach(l => tprint(l)); }
+function tRender(){
+  const body = $('termBody');
+  body.innerHTML = term.lines.map(l => `<div${l.cls?` class="${l.cls}"`:''}>${esc(l.text)||'&nbsp;'}</div>`).join('');
+  body.scrollTop = body.scrollHeight;
+  $('termPrompt').textContent = term.flow ? FLOWS[term.flow.choice][term.flow.i][0] : 'Enter choice: ';
+  $('termInput').disabled = term.ended;
+}
+function termStart(){ term.lines = []; term.flow = null; term.ended = false; tMenu(); tRender(); }
+function termBackToMenu(){ term.flow = null; tMenu(); }
+function termExec(){
+  const { choice, vals } = term.flow;
+  const o = run(() => {
+    if (choice === 1){
+      const [id,title,author,qty] = vals;
+      if (qty <= 0 || title.trim()==='' || author.trim()==='') throw new IllegalArgumentError('Enter valid book details.');
+      library.addBook(new Book(id,title,author,qty));
+    } else if (choice === 2) library.searchBook(vals[0]);
+    else if (choice === 3) library.issueBook(vals[0], vals[1]);
+    else if (choice === 4) library.returnBook(vals[0], vals[1]);
+  });
+  o.lines.forEach(l => tprint(l, o.ok ? '' : 'errl'));
+  termBackToMenu();
+}
+function termSubmit(line){
+  const prompt = term.flow ? FLOWS[term.flow.choice][term.flow.i][0] : 'Enter choice: ';
+  tprint(prompt + line, 'echo');
+  if (!term.flow){
+    if (!isInt(line)){ tprint('Please enter a valid input.', 'errl'); tMenu(); }
+    else {
+      const c = parseInt(line,10);
+      if (c >= 1 && c <= 4) term.flow = { choice:c, i:0, vals:[] };
+      else if (c === 5){ run(() => library.displayBooks()).lines.forEach(l => tprint(l)); tMenu(); }
+      else if (c === 6){ tprint('Thank you for using LMS!'); term.ended = true; }
+      else { tprint('Invalid choice!'); tMenu(); }
+    }
+  } else {
+    const step = FLOWS[term.flow.choice][term.flow.i];
+    if (step[1] === 'int'){
+      if (!isInt(line)){ tprint('Please enter a valid input.', 'errl'); termBackToMenu(); tRender(); renderData(); return; }
+      term.flow.vals.push(parseInt(line,10));
+    } else term.flow.vals.push(line);
+    term.flow.i++;
+    if (term.flow.i === FLOWS[term.flow.choice].length) termExec();
+  }
+  tRender(); renderData();
+}
+$('termForm').onsubmit = e => { e.preventDefault(); const inp = $('termInput'); const v = inp.value; inp.value = ''; if (!term.ended) termSubmit(v); inp.focus({preventScroll:true}); };
+$('termRestart').onclick = () => { termStart(); $('termInput').focus({preventScroll:true}); };
+
+/* ===== Controls ===== */
+let toastT;
+function toast(msg){ document.querySelectorAll('.toast').forEach(t=>t.remove()); const t = document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(()=>t.remove(), 2200); }
+$('clockReset').onclick = () => { clockEl.value = realToday(); };
+$('clearAll').onclick = () => { library.books.length = 0; library.issued.clear(); lastOut = null; renderData(); renderPanel(); toast('Library cleared'); };
+$('loadSample').onclick = () => { loadSamples(); lastOut = null; renderData(); renderPanel(); toast('Sample books loaded'); };
+$('copyCode').onclick = async () => {
+  const text = $('javaSrc').textContent;
+  try { await navigator.clipboard.writeText(text); toast('Java code copied'); }
+  catch(e){ const r = document.createRange(); r.selectNodeContents($('javaSrc')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Press Ctrl+C to copy'); }
+};
+
+renderData(); renderMenu(); renderPanel(); termStart();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+if (window.mermaid) {
+  var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default' });
+}
+</script>
+</body>
+</html>
